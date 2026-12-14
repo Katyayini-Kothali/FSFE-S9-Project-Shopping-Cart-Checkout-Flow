@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FSFE Shopping Cart & Checkout Flow</title>
+  <style>
+    :root {
+      --primary: #0b2545;
+      --accent: #2563eb;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --border: #cbd5e1;
+      --error: #dc2626;
+      --success: #16a34a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      background: var(--accent);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    nav {
+      background: #e2e8f0;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+    }
+
+    nav button {
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    nav button.active {
+      background: var(--primary);
+      color: white;
+      font-weight: 600;
+    }
+
+    main {
+      flex: 1;
+      max-width: 1000px;
+      width: 100%;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (min-width: 768px) {
+      main {
+        grid-template-columns: 1.6fr 1fr;
+        align-items: start;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      padding: 1.5rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    h2 { margin-bottom: 1rem; color: var(--primary); font-size: 1.25rem; }
+
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.35rem; font-size: 0.9rem; }
+    
+    select, input {
+      width: 100%;
+      padding: 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 1rem;
+      background: white;
+    }
+
+    select:focus, input:focus {
+      outline: 2px solid var(--accent);
+      border-color: var(--accent);
+    }
+
+    .row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.25rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 0.5rem;
+    }
+
+    .btn:hover { background: #163a66; }
+    .btn-secondary { background: #64748b; }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.6rem;
+      font-size: 0.95rem;
+    }
+
+    .summary-total {
+      border-top: 2px solid var(--border);
+      padding-top: 0.75rem;
+      margin-top: 0.75rem;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+
+    .error-msg {
+      color: var(--error);
+      font-size: 0.85rem;
+      margin-top: 0.35rem;
+      display: none;
+    }
+
+    .hidden { display: none; }
+
+    footer {
+      background: #e2e8f0;
+      text-align: center;
+      padding: 1rem;
+      font-size: 0.85rem;
+      color: #475569;
+      margin-top: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MODULE 1: Semantic Header -->
+  <header>
+    <div>
+      <strong>FSFE Store</strong>
+      <div style="font-size: 0.8rem; opacity: 0.85;">Mobile-First Checkout</div>
+    </div>
+    <div class="badge" aria-live="polite" id="cart-badge">Cart: 0 items</div>
+  </header>
+
+  <!-- 6-Stage Checkout Navigation -->
+  <nav aria-label="Checkout stages" id="stage-nav">
+    <button class="active" data-step="0">1. Shop</button>
+    <button data-step="1">2. Cart</button>
+    <button data-step="2">3. Shipping</button>
+    <button data-step="3">4. Delivery</button>
+    <button data-step="4">5. Payment</button>
+    <button data-step="5">6. Confirm</button>
+  </nav>
+
+  <!-- Main Content Region -->
+  <main>
+    <section class="card" id="stage-container">
+      
+      <!-- STAGE 1: Quick Add via Dropdown -->
+      <div class="stage" id="step-0">
+        <h2>1. Select Products</h2>
+        <div class="form-group">
+          <label for="product-select">Choose an item to add</label>
+          <select id="product-select">
+            <option value="101" data-name="Wireless Headphones" data-price="1999">Wireless Headphones — ₹1,999</option>
+            <option value="102" data-name="Mechanical Keyboard" data-price="3499">Mechanical Keyboard — ₹3,499</option>
+            <option value="103" data-name="USB-C Fast Charger" data-price="899">USB-C Fast Charger — ₹899</option>
+            <option value="104" data-name="Laptop Stand" data-price="1299">Aluminum Laptop Stand — ₹1,299</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="quick-qty">Quantity</label>
+          <select id="quick-qty">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+        <button class="btn" id="add-to-cart-btn">Add to Cart & View</button>
+      </div>
+
+      <!-- STAGE 2: Cart Review with Live Dropdown Quantities -->
+      <div class="stage hidden" id="step-1">
+        <h2>2. Your Shopping Cart</h2>
+        <div id="cart-items-list"></div>
+        <button class="btn" onclick="goToStep(2)">Proceed to Shipping</button>
+      </div>
+
+      <!-- STAGE 3: Shipping Address -->
+      <div class="stage hidden" id="step-2">
+        <h2>3. Shipping Address</h2>
+        <form id="shipping-form" novalidate>
+          <div class="form-group">
+            <label for="full-name">Full name</label>
+            <input type="text" id="full-name" placeholder="e.g. Katyayini" required />
+            <div class="error-msg" id="name-error" role="alert">Please enter your full name.</div>
+          </div>
+          <div class="form-group">
+            <label for="postcode">Postcode</label>
+            <input type="text" id="postcode" inputmode="numeric" maxlength="6" placeholder="e.g. 500001" required />
+            <div class="error-msg" id="postcode-error" role="alert">Enter a 6-digit postcode to continue</div>
+          </div>
+          <button type="submit" class="btn">Continue to Delivery</button>
+        </form>
+      </div>
+
+      <!-- STAGE 4: Delivery Speed & Coupon Dropdowns -->
+      <div class="stage hidden" id="step-3">
+        <h2>4. Delivery & Offers</h2>
+        <div class="form-group">
+          <label for="shipping-select">Shipping Method</label>
+          <select id="shipping-select">
+            <option value="0">Standard Delivery (3–5 Days) — Free</option>
+            <option value="150">Express Delivery (Next Day) — ₹150</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="coupon-select">Apply Promo Code</label>
+          <select id="coupon-select">
+            <option value="0">No Coupon</option>
+            <option value="0.10">FSFE10 — 10% Off Subtotal</option>
+            <option value="0.20">STUDENT20 — 20% Off Subtotal</option>
+          </select>
+        </div>
+        <button class="btn" onclick="goToStep(4)">Continue to Payment</button>
+      </div>
+
+      <!-- STAGE 5: Payment Dropdown -->
+      <div class="stage hidden" id="step-4">
+        <h2>5. Payment Method</h2>
+        <div class="form-group">
+          <label for="payment-select">Select Payment Option</label>
+          <select id="payment-select">
+            <option value="UPI">UPI / QR Instant Pay</option>
+            <option value="Card">Credit / Debit Card</option>
+            <option value="COD">Cash on Delivery</option>
+          </select>
+        </div>
+        <button class="btn" onclick="placeOrder()">Place Order</button>
+      </div>
+
+      <!-- STAGE 6: Confirmation -->
+      <div class="stage hidden" id="step-5">
+        <h2 style="color: var(--success);">✓ Order Confirmed!</h2>
+        <p id="confirm-text" style="margin-bottom: 1rem;"></p>
+        <button class="btn btn-secondary" onclick="goToStep(0)">Shop More Items</button>
+      </div>
+
+    </section>
+
+    <!-- Right Column: Simultaneously Updating Live Summary -->
+    <aside class="card" aria-live="polite">
+      <h2>Order Summary</h2>
+      <div class="summary-line">
+        <span>Subtotal</span>
+        <span id="sum-subtotal">₹0</span>
+      </div>
+      <div class="summary-line">
+        <span>Discount</span>
+        <span id="sum-discount">-₹0</span>
+      </div>
+      <div class="summary-line">
+        <span>Shipping</span>
+        <span id="sum-shipping">₹0</span>
+      </div>
+      <div class="summary-line">
+        <span>GST (18%)</span>
+        <span id="sum-tax">₹0</span>
+      </div>
+      <div class="summary-line summary-total">
+        <span>Total</span>
+        <span id="sum-total">₹0</span>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    FSFE Project &bull; Help &bull; Returns &bull; Privacy Policy
+  </footer>
+
+  <script>
+    const state = {
+      step: 0,
+      cart: [],
+      shippingCost: 0,
+      discountRate: 0,
+      customerName: "",
+      postcode: ""
+    };
+
+    function goToStep(stepIndex) {
+      state.step = stepIndex;
+      document.querySelectorAll('.stage').forEach((el, idx) => {
+        el.classList.toggle('hidden', idx !== stepIndex);
+      });
+      document.querySelectorAll('#stage-nav button').forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === stepIndex);
+      });
+      if (stepIndex === 1) renderCartItems();
+    }
+
+    document.querySelectorAll('#stage-nav button').forEach(btn => {
+      btn.addEventListener('click', () => goToStep(Number(btn.dataset.step)));
+    });
+
+    document.getElementById('add-to-cart-btn').addEventListener('click', () => {
+      const select = document.getElementById('product-select');
+      const option = select.options[select.selectedIndex];
+      const id = option.value;
+      const name = option.dataset.name;
+      const price = Number(option.dataset.price);
+      const qty = Number(document.getElementById('quick-qty').value);
+
+      const existing = state.cart.find(item => item.id === id);
+      if (existing) {
+        existing.qty = Math.min(10, existing.qty + qty);
+      } else {
+        state.cart.push({ id, name, price, qty });
+      }
+
+      updateLiveTotals();
+      goToStep(1);
+    });
+
+    function renderCartItems() {
+      const container = document.getElementById('cart-items-list');
+      if (state.cart.length === 0) {
+        container.innerHTML = '<p style="margin-bottom:1rem;">Your cart is empty. Go to Step 1 to add items.</p>';
+        return;
+      }
+
+      container.innerHTML = state.cart.map(item => `
+        <div class="row">
+          <div style="flex: 1;">
+            <strong>${item.name}</strong>
+            <div style="font-size: 0.85rem; color: #64748b;">₹${item.price.toLocaleString()} each</div>
+          </div>
+          <label for="qty-${item.id}" class="hidden">Quantity for ${item.name}</label>
+          <select id="qty-${item.id}" style="width: 110px;" onchange="changeItemQty('${item.id}', this.value)">
+            <option value="0">0 (Remove)</option>
+            ${[1,2,3,4,5,6,7,8,9,10].map(n => 
+              `<option value="${n}" ${item.qty === n ? 'selected' : ''}>Qty: ${n}</option>`
+            ).join('')}
+          </select>
+        </div>
+      `).join('');
+    }
+
+    function changeItemQty(id, newQty) {
+      const qty = Number(newQty);
+      if (qty === 0) {
+        state.cart = state.cart.filter(item => item.id !== id);
+      } else {
+        const item = state.cart.find(item => item.id === id);
+        if (item) item.qty = qty;
+      }
+      renderCartItems();
+      updateLiveTotals();
+    }
+
+    document.getElementById('shipping-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById('full-name');
+      const postInput = document.getElementById('postcode');
+      const nameErr = document.getElementById('name-error');
+      const postErr = document.getElementById('postcode-error');
+
+      let valid = true;
+      if (!nameInput.value.trim()) {
+        nameErr.style.display = 'block';
+        valid = false;
+      } else {
+        nameErr.style.display = 'none';
+      }
+
+      if (!/^\d{6}$/.test(postInput.value.trim())) {
+        postErr.style.display = 'block';
+        valid = false;
+      } else {
+        postErr.style.display = 'none';
+      }
+
+      if (valid) {
+        state.customerName = nameInput.value.trim();
+        state.postcode = postInput.value.trim();
+        goToStep(3);
+      }
+    });
+
+    document.getElementById('shipping-select').addEventListener('change', (e) => {
+      state.shippingCost = Number(e.target.value);
+      updateLiveTotals();
+    });
+
+    document.getElementById('coupon-select').addEventListener('change', (e) => {
+      state.discountRate = Number(e.target.value);
+      updateLiveTotals();
+    });
+
+    function placeOrder() {
+      const payMethod = document.getElementById('payment-select').value;
+      const name = state.customerName || "Valued Customer";
+      const pin = state.postcode || "500001";
+      document.getElementById('confirm-text').textContent = 
+        `Thank you, ${name}! Your order to postcode ${pin} via ${payMethod} is confirmed.`;
+      goToStep(5);
+    }
+
+    function updateLiveTotals() {
+      const totalItems = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      const subtotal = state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+      const discount = Math.round(subtotal * state.discountRate);
+      const taxedAmount = subtotal - discount;
+      const tax = Math.round(taxedAmount * 0.18);
+      const total = taxedAmount + tax + (totalItems > 0 ? state.shippingCost : 0);
+
+      document.getElementById('cart-badge').textContent = `Cart: ${totalItems} item${totalItems === 1 ? '' : 's'}`;
+      document.getElementById('sum-subtotal').textContent = `₹${subtotal.toLocaleString()}`;
+      document.getElementById('sum-discount').textContent = `-₹${discount.toLocaleString()}`;
+      document.getElementById('sum-shipping').textContent = `₹${(totalItems > 0 ? state.shippingCost : 0).toLocaleString()}`;
+      document.getElementById('sum-tax').textContent = `₹${tax.toLocaleString()}`;
+      document.getElementById('sum-total').textContent = `₹${total.toLocaleString()}`;
+    }
+
+    updateLiveTotals();
+  </script>
+</body>
+</html>
